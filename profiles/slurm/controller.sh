@@ -1,6 +1,6 @@
 #!/bin/bash
 # Snakemake controller as a SLURM job. Submit from the work dir that holds the repo clone and run/:
-#   cd <work dir> && sbatch metagenomic-assembly-pipeline/profiles/slurm/controller.sbatch
+#   cd <work dir> && sbatch metagenomic-assembly-pipeline/profiles/slurm/controller.sh
 # Extra Snakemake arguments go after the script, e.g. -n or --config 'assembly_types=["nanopore"]'.
 # Diagnostics (profiles/slurm/diagnose_run.py) go to run/diag/: every DIAG_HOURS, 30 min before the
 # time limit, and on exit; run/diag/latest.txt is always the newest. After the time limit, resubmit:

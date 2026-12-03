@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Diagnostic report for a Snakemake SLURM run (controller log + sacct/squeue).
 
-Runs on the cluster host (standard library only, Python >= 3.9). Written by controller.sbatch
+Runs on the cluster host (standard library only, Python >= 3.9). Written by controller.sh
 every few hours and on exit; can also be run by hand:
 
     python3 diagnose_run.py --run-dir <run dir> [--controller-log <log>] [--out <file>]
