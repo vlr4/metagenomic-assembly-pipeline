@@ -1,15 +1,5 @@
-# Assembly: metaSPAdes with cleaned Illumina PE, plus cleaned ONT for the hybrid type.
-
-SPADES_KEEP = [
-    "contigs.fasta",
-    "scaffolds.fasta",
-    "contigs.paths",
-    "scaffolds.paths",
-    "assembly_graph_with_scaffolds.gfa",
-    "spades.log",
-    "params.txt",
-]
-
+# Assembly: metaSPAdes with cleaned Illumina PE, plus cleaned ONT for the hybrid type;
+# metaFlye (MetaWrap2 assembly -L) on cleaned ONT for the nanopore type.
 
 rule spades:
     input:
@@ -18,16 +8,17 @@ rule spades:
         ont=ont_reads,
     output:
         contigs=TMP / "spades" / "{sample}" / "contigs.fasta",
+    wildcard_constraints:
+        assembly_type="hybrid|illumina",
     params:
         outdir=lambda wildcards, output: Path(output.contigs).parent,
         mem_gb=mem_gb,
         nanopore=nanopore_flag,
-        keep=" ".join(f"! -name {n}" for n in SPADES_KEEP),
     container:
         sif("spades")
     threads: res("spades", "threads")
     resources:
-        mem_mb=res("spades", "mem_mb"),
+        mem_mb=mem("spades"),
         runtime=res("spades", "runtime"),
     log:
         "logs/{assembly_type}/spades/{sample}.log",
@@ -38,6 +29,35 @@ rule spades:
         rm -rf {params.outdir}
         spades.py --meta -1 {input.r1} -2 {input.r2} {params.nanopore} \
             -t {threads} -m {params.mem_gb} -o {params.outdir} > {log} 2>&1
-        # Drop per-k intermediates, corrected reads and tmp.
-        find {params.outdir} -mindepth 1 -maxdepth 1 {params.keep} -exec rm -rf {{}} +
+        """
+
+
+# R10.4.1 Dorado sup -> ont-hq (Flye --nano-hq). Contigs >= 1000 bp (MetaWrap2 default -l, equal
+# to binning's own minimum). No polishing. --keep-graph: named copy of Flye's GFA.
+rule flye:
+    input:
+        ont=rules.nano_dehost.output.fq,
+        toml=rules.metawrap2_config.output.toml,
+    output:
+        contigs=TMP / "flye" / "{sample}" / "final_assembly.fasta",
+    wildcard_constraints:
+        assembly_type="nanopore",
+    params:
+        outdir=lambda wildcards, output: Path(output.contigs).parent,
+        mem_gb=mem_gb,
+    container:
+        sif("metawrap2")
+    threads: res("flye", "threads")
+    resources:
+        mem_mb=mem("flye"),
+        runtime=res("flye", "runtime"),
+    log:
+        "logs/{assembly_type}/flye/{sample}.log",
+    benchmark:
+        "benchmarks/{assembly_type}/flye/{sample}.tsv"
+    shell:
+        """
+        metawrap2 --force assembly --config {input.toml} \
+            -L {input.ont} --read-type ont-hq --keep-graph \
+            -o {params.outdir} -t {threads} -m {params.mem_gb} > {log} 2>&1
         """

@@ -21,6 +21,7 @@ resources:
   read_qc: {threads: 4, mem_mb: 12000, runtime: 120}
   read_stats: {threads: 4, mem_mb: 2000, runtime: 30}
   spades: {threads: 8, mem_mb: 16000, runtime: 240}
+  flye: {threads: 8, mem_mb: 16000, runtime: 240}
   binning: {threads: 8, mem_mb: 12000, runtime: 240}
   bin_refinement: {threads: 8, mem_mb: 16000, runtime: 180}
   reassemble_bins: {threads: 8, mem_mb: 16000, runtime: 240}

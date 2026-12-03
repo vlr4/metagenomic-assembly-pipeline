@@ -8,15 +8,20 @@ jobs: 50
 latency-wait: 120
 rerun-incomplete: true
 keep-going: true
+# Failed jobs are resubmitted twice, with 2x and 3x memory (workflow `mem`, capped at max_mem_mb).
+retries: 2
 
 # Account and partition: cluster defaults (medium, 24 h). Partition limits: short/hicpu 6 h,
 # medium 24 h, long/himem 14 d. Per user and queue: max 256 cores; max 256 GB in use on every
 # queue except himem (himem: no memory cap, min 32 GB per job). Limits count per queue.
-# spades (250 GB) on himem: on long only one could run at a time.
+# spades and flye (250 GB) on himem: on long only one could run at a time.
+# binning on himem too: on long the 256 GB cap allowed ~3 at once (run 2); himem has no mem cap.
 set-resources:
   spades:
     slurm_partition: "himem"
+  flye:
+    slurm_partition: "himem"
   binning:
-    slurm_partition: "long"
+    slurm_partition: "himem"
   reassemble_bins:
     slurm_partition: "long"

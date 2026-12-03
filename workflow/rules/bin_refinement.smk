@@ -17,7 +17,7 @@ rule bin_refinement:
         sif("metawrap2")
     threads: res("bin_refinement", "threads")
     resources:
-        mem_mb=res("bin_refinement", "mem_mb"),
+        mem_mb=mem("bin_refinement"),
         runtime=res("bin_refinement", "runtime"),
     log:
         "logs/{assembly_type}/bin_refinement/{sample}.log",

@@ -13,7 +13,7 @@ rule drep:
         sif("drep")
     threads: res("drep", "threads")
     resources:
-        mem_mb=res("drep", "mem_mb"),
+        mem_mb=mem("drep"),
         runtime=res("drep", "runtime"),
     log:
         "logs/{assembly_type}/drep.log",

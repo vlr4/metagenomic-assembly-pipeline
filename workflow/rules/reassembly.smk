@@ -1,5 +1,5 @@
 # Reassembly: MetaWrap2 reassemble_bins (strict/permissive; ONT reads for the hybrid type),
-# then selection of the best version of each bin with CheckM2.
+# then selection of the best version of each bin with CheckM2. Not for nanopore (needs short reads).
 
 rule reassemble_bins:
     input:
@@ -10,6 +10,8 @@ rule reassemble_bins:
         toml=rules.metawrap2_config.output.toml,
     output:
         outdir=directory(TMP / "reassembly" / "{sample}"),
+    wildcard_constraints:
+        assembly_type="hybrid|illumina",
     params:
         mem_gb=mem_gb,
         nanopore=nanopore_flag,
@@ -17,7 +19,7 @@ rule reassemble_bins:
         sif("metawrap2")
     threads: res("reassemble_bins", "threads")
     resources:
-        mem_mb=res("reassemble_bins", "mem_mb"),
+        mem_mb=mem("reassemble_bins"),
         runtime=res("reassemble_bins", "runtime"),
     log:
         "logs/{assembly_type}/reassemble_bins/{sample}.log",
@@ -30,8 +32,6 @@ rule reassemble_bins:
                 -o {output.outdir} -b {input.bins} -1 {input.r1} -2 {input.r2} \
                 {params.nanopore} -t {threads} -m {params.mem_gb} -c {COMP} -x {CONT} \
                 --skip-checkm > {log} 2>&1
-            rm -rf {output.outdir}/reads_for_reassembly {output.outdir}/reassemblies \
-                {output.outdir}/binned_assembly
         else
             mkdir -p {output.outdir}/original_bins {output.outdir}/reassembled_bins
             echo "no refined bins; reassembly skipped" > {log}
@@ -46,6 +46,8 @@ rule reassembly_select:
     output:
         bins=directory(TMP / "reassembly_select" / "{sample}" / "bins"),
         stats=TMP / "reassembly_select" / "{sample}" / "bins.stats.tsv",
+    wildcard_constraints:
+        assembly_type="hybrid|illumina",
     params:
         workdir=str(TMP / "reassembly_select" / "{sample}"),
         script=SCRIPTS / "select_reassembled_bins.py",
@@ -53,7 +55,7 @@ rule reassembly_select:
         sif("metawrap2")
     threads: res("reassembly_select", "threads")
     resources:
-        mem_mb=res("reassembly_select", "mem_mb"),
+        mem_mb=mem("reassembly_select"),
         runtime=res("reassembly_select", "runtime"),
     log:
         "logs/{assembly_type}/reassembly_select/{sample}.log",
@@ -73,5 +75,4 @@ rule reassembly_select:
         python {params.script} select --candidates $cand --report $report \
             --completeness {COMP} --contamination {CONT} \
             --out-bins {output.bins} --out-stats {output.stats} >> {log} 2>&1
-        rm -rf $cand
         """

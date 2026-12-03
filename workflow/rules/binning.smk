@@ -1,13 +1,13 @@
-# Initial binning: MetaWrap2 binning with metaBAT2, MaxBin2, CONCOCT, SemiBin2 (short-read coverage).
+# Initial binning: MetaWrap2 binning with metaBAT2, MaxBin2, CONCOCT, SemiBin2.
+# Coverage from cleaned Illumina PE (hybrid, illumina) or cleaned ONT (nanopore, --long-read-type).
 
 BINNERS = ["metabat2", "maxbin2", "concoct", "semibin2"]
 
 
 rule binning:
     input:
-        contigs=rules.spades.output.contigs,
-        r1=rules.read_qc.output.r1,
-        r2=rules.read_qc.output.r2,
+        contigs=assembly_contigs,
+        reads=binning_reads,
         toml=rules.metawrap2_config.output.toml,
     output:
         **{b: directory(TMP / "binning" / "{sample}" / f"{b}_bins") for b in BINNERS},
@@ -15,11 +15,12 @@ rule binning:
         outdir=str(TMP / "binning" / "{sample}"),
         mem_gb=mem_gb,
         binners=" ".join(f"--{b}" for b in BINNERS),
+        long_read=long_read_flag,
     container:
         sif("metawrap2")
     threads: res("binning", "threads")
     resources:
-        mem_mb=res("binning", "mem_mb"),
+        mem_mb=mem("binning"),
         runtime=res("binning", "runtime"),
     log:
         "logs/{assembly_type}/binning/{sample}.log",
@@ -29,5 +30,5 @@ rule binning:
         """
         metawrap2 --force binning --config {input.toml} \
             -a {input.contigs} -o {params.outdir} -t {threads} -m {params.mem_gb} \
-            {params.binners} {input.r1} {input.r2} > {log} 2>&1
+            --keep-bams {params.long_read} {params.binners} {input.reads} > {log} 2>&1
         """

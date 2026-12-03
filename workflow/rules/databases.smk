@@ -17,7 +17,7 @@ rule host_fasta:
         sif("metawrap2")
     threads: res("host_fasta", "threads")
     resources:
-        mem_mb=res("host_fasta", "mem_mb"),
+        mem_mb=mem("host_fasta"),
         runtime=res("host_fasta", "runtime"),
     log:
         DB / "logs" / "host_fasta.log",
@@ -41,7 +41,7 @@ rule bmtool:
         sif("metawrap2")
     threads: res("bmtool", "threads")
     resources:
-        mem_mb=res("bmtool", "mem_mb"),
+        mem_mb=mem("bmtool"),
         runtime=res("bmtool", "runtime"),
     log:
         DB / "logs" / "bmtool.log",
@@ -67,7 +67,7 @@ rule srprism:
         sif("metawrap2")
     threads: res("srprism", "threads")
     resources:
-        mem_mb=res("srprism", "mem_mb"),
+        mem_mb=mem("srprism"),
         runtime=res("srprism", "runtime"),
     log:
         DB / "logs" / "srprism.log",
@@ -89,7 +89,7 @@ rule minimap2_index:
         sif("dehost")
     threads: res("minimap2_index", "threads")
     resources:
-        mem_mb=res("minimap2_index", "mem_mb"),
+        mem_mb=mem("minimap2_index"),
         runtime=res("minimap2_index", "runtime"),
     log:
         DB / "logs" / "minimap2_index.log",
@@ -111,7 +111,7 @@ rule checkm2_db:
         sif("metawrap2")
     threads: res("checkm2_db", "threads")
     resources:
-        mem_mb=res("checkm2_db", "mem_mb"),
+        mem_mb=mem("checkm2_db"),
         runtime=res("checkm2_db", "runtime"),
     log:
         DB / "logs" / "checkm2_db.log",
@@ -135,7 +135,7 @@ rule gunc_db:
         sif("metawrap2")
     threads: res("gunc_db", "threads")
     resources:
-        mem_mb=res("gunc_db", "mem_mb"),
+        mem_mb=mem("gunc_db"),
         runtime=res("gunc_db", "runtime"),
     log:
         DB / "logs" / "gunc_db.log",
@@ -172,7 +172,7 @@ rule metawrap2_config:
         sif("metawrap2")
     threads: res("metawrap2_config", "threads")
     resources:
-        mem_mb=res("metawrap2_config", "mem_mb"),
+        mem_mb=mem("metawrap2_config"),
         runtime=res("metawrap2_config", "runtime"),
     log:
         "logs/metawrap2_config.log",

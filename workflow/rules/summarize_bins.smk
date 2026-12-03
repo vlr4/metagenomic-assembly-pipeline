@@ -1,11 +1,21 @@
 # Summary (all samples): final bins as {sample}_{bin}.fa + dRep genomeInfo.
+# Final bins: reassembly selection (hybrid, illumina) or refined bins (nanopore: no reassembly).
+
+
+def final_bins(wildcards):
+    if wildcards.assembly_type == "nanopore":
+        out = rules.bin_refinement.output
+    else:
+        out = rules.reassembly_select.output
+    return {
+        k: expand(out[k], sample=SAMPLES, assembly_type=wildcards.assembly_type)
+        for k in ("bins", "stats")
+    }
+
 
 rule summarize_bins:
     input:
-        bins=expand(TMP / "reassembly_select" / "{sample}" / "bins", sample=SAMPLES, allow_missing=True),
-        stats=expand(
-            TMP / "reassembly_select" / "{sample}" / "bins.stats.tsv", sample=SAMPLES, allow_missing=True
-        ),
+        unpack(final_bins),
     output:
         bins=directory(RES / "metawrap_bins" / "{assembly_type}" / "bins"),
         info=RES / "metawrap_bins" / "{assembly_type}" / "{assembly_type}_genomeInfo.csv",
@@ -17,7 +27,7 @@ rule summarize_bins:
         sif("metawrap2")
     threads: res("summarize_bins", "threads")
     resources:
-        mem_mb=res("summarize_bins", "mem_mb"),
+        mem_mb=mem("summarize_bins"),
         runtime=res("summarize_bins", "runtime"),
     log:
         "logs/{assembly_type}/summarize_bins.log",

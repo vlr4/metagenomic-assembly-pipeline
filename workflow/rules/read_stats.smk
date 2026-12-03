@@ -20,7 +20,7 @@ rule read_stats:
         sif("seqkit")
     threads: res("read_stats", "threads")
     resources:
-        mem_mb=res("read_stats", "mem_mb"),
+        mem_mb=mem("read_stats"),
         runtime=res("read_stats", "runtime"),
     log:
         "logs/read_stats/{sample}.{platform}.log",
