@@ -84,8 +84,8 @@ resources:
   spades: {threads: 32, mem_mb: 250000, runtime: 2880}  # 151 GB, 14.2 h; himem (no per-user mem cap)
   flye: {threads: 32, mem_mb: 250000, runtime: 2880}
   binning: {threads: 16, mem_mb: 110000, runtime: 2880}  # 54.5 GB, 18.2 h (45/52 jobs); himem
-  bin_refinement: {threads: 8, mem_mb: 32000, runtime: 900}  # 19.7 GB, 7.7 h
-  reassemble_bins: {threads: 8, mem_mb: 24000, runtime: 2160}  # 9.4 GB, 18.2 h, ~2 cores
+  bin_refinement: {threads: 8, mem_mb: 32000, runtime: 1440}  # 19.7 GB, 7.7 h; run 3: S25 hybrid > 15 h (medium max 24 h)
+  reassemble_bins: {threads: 8, mem_mb: 24000, runtime: 10080}  # 9.4 GB, 18.2 h, ~2 cores; run 3: S19 hybrid > 36 h (long max 14 d)
   reassembly_select: {threads: 8, mem_mb: 32000, runtime: 240}  # 19.2 GB, 0.8 h
   summarize_bins: {threads: 1, mem_mb: 2000, runtime: 30}
   drep: {threads: 16, mem_mb: 64000, runtime: 720}
