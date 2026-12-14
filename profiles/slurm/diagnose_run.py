@@ -6,6 +6,11 @@ every few hours and on exit; can also be run by hand:
 
     python3 diagnose_run.py --run-dir <run dir> [--controller-log <log>] [--out <file>]
 
+Modes used by controller.sh for self-recovery (no report written):
+    --check-hang         exit 3 if Snakemake missed a job completion (hang), else 0
+    --active-jobs        print how many of the run's SLURM jobs are still queued/running (exit 1 if squeue fails)
+    --completed-outputs  read output paths on stdin, print those whose SLURM job state is COMPLETED
+
 Sections: controller state and progress, hang check, job states per rule, failed jobs (SLURM
 state, memory, rule log tail, SLURM log tail), pending/running jobs with SLURM reasons, memory and
 time use against requests per rule, disk. Every SLURM job submitted by the controller log is
@@ -20,12 +25,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 SUBMIT = re.compile(r"SLURM jobid (\d+) \(log: (\S+?/rule_(\w+?)/([^/]+)/\d+\.log)\)")
 STAMP = re.compile(r"^\[(\w{3} \w{3} +\d+ \d\d:\d\d:\d\d \d{4})\]")
 STEPS = re.compile(r"^(\d+) of (\d+) steps")
 BAD = {"FAILED", "OUT_OF_MEMORY", "TIMEOUT", "CANCELLED", "NODE_FAIL", "PREEMPTED", "BOOT_FAIL", "DEADLINE"}
-HANG_HOURS = 6
+HANG_GRACE_HOURS = 1  # a job end not logged within this time = hang
 
 
 def run(cmd):
@@ -65,7 +71,8 @@ def tail(path, n):
 def parse_log(path):
     jobs = {}  # slurm id -> (rule, wildcards, slurm log)
     rule_logs = {}  # slurm id -> rule log paths
-    last_ts, steps, cur_logs = None, None, []
+    outputs = {}  # slurm id -> output paths
+    last_ts, steps, cur_logs, cur_out = None, None, [], []
     with open(path, errors="replace") as f:
         for line in f:
             m = STAMP.match(line)
@@ -76,6 +83,9 @@ def parse_log(path):
             if m:
                 steps = (int(m.group(1)), int(m.group(2)), last_ts)
                 continue
+            if line.startswith("    output: "):
+                cur_out = [x.strip() for x in line[12:].split(",") if x.strip()]
+                continue
             if line.startswith("    log: "):
                 cur_logs = [x.strip() for x in line[9:].split(",") if "slurm_logs" not in x]
                 continue
@@ -83,12 +93,14 @@ def parse_log(path):
             if m:
                 jobs[m.group(1)] = (m.group(3), m.group(4), m.group(2))
                 rule_logs[m.group(1)] = cur_logs
-    return jobs, rule_logs, last_ts, steps
+                outputs[m.group(1)] = cur_out
+    return jobs, rule_logs, outputs, last_ts, steps
 
 
 def sacct(ids):
     rows = {}
     ids = list(ids)
+    wanted = set(ids)
     for i in range(0, len(ids), 200):
         out = run(["sacct", "-n", "-P", "-j", ",".join(ids[i : i + 200]),
                    "-o", "JobID,State,ExitCode,Elapsed,Timelimit,ReqMem,MaxRSS,Partition,Start,End,NodeList"])
@@ -97,6 +109,8 @@ def sacct(ids):
             if len(f) < 11:
                 continue
             jid, step = f[0].split(".")[0], "." in f[0]
+            if jid not in wanted:
+                continue
             r = rows.setdefault(jid, {"rss": 0.0})
             if step:
                 r["rss"] = max(r["rss"], gb(f[6]))
@@ -106,17 +120,59 @@ def sacct(ids):
     return rows
 
 
+def missed_ends(acct, last_ts, now):
+    # Jobs that ended after the last log line, more than HANG_GRACE_HOURS ago: Snakemake should
+    # have logged their completion by then.
+    out = []
+    for j, r in acct.items():
+        if r.get("end", "Unknown") in ("Unknown", "None", ""):
+            continue
+        end = dt.datetime.fromisoformat(r["end"])
+        if end > last_ts and (now - end).total_seconds() > 3600 * HANG_GRACE_HOURS:
+            out.append(j)
+    return sorted(out, key=lambda j: acct[j]["end"])
+
+
+def active_jobs(jobs):
+    q = run(["squeue", "-h", "-u", os.environ.get("USER", ""), "-o", "%i"])
+    if q.startswith("<"):
+        return None
+    return sum(1 for l in q.split() if l.split("_")[0] in jobs)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--controller-log", help="default: newest controller_*.log in the run dir")
     ap.add_argument("--out", help="default: <run dir>/diag/diag_<time>.txt")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check-hang", action="store_true")
+    mode.add_argument("--active-jobs", action="store_true")
+    mode.add_argument("--completed-outputs", action="store_true")
     args = ap.parse_args()
 
     run_dir = os.path.abspath(args.run_dir)
     log = args.controller_log or max(glob.glob(os.path.join(run_dir, "controller_*.log")),
                                      key=os.path.getmtime, default=None)
     now = dt.datetime.now()
+    if args.check_hang or args.active_jobs or args.completed_outputs:
+        if not log:
+            sys.exit(1)
+        jobs, _, outputs, last_ts, _ = parse_log(log)
+        if args.check_hang:
+            sys.exit(3 if last_ts and missed_ends(sacct(jobs), last_ts, now) else 0)
+        if args.active_jobs:
+            n = active_jobs(jobs)
+            if n is None:
+                sys.exit(1)
+            print(n)
+            sys.exit(0)
+        acct = sacct(jobs)
+        done = {o for j, outs in outputs.items() if acct.get(j, {}).get("state") == "COMPLETED" for o in outs}
+        for line in sys.stdin:
+            if line.strip() in done:
+                print(line.strip())
+        sys.exit(0)
     out = args.out or os.path.join(run_dir, "diag", "diag_%s.txt" % now.strftime("%Y%m%dT%H%M%S"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     w = []
@@ -126,7 +182,7 @@ def main():
     if not log:
         p("no controller_*.log found\n")
         return write(out, w)
-    jobs, rule_logs, last_ts, steps = parse_log(log)
+    jobs, rule_logs, _, last_ts, steps = parse_log(log)
     ctrl = re.search(r"controller_(\d+)\.log", log)
 
     p("\n== Controller")
@@ -141,15 +197,15 @@ def main():
 
     p("\n== Hang check")
     if last_ts:
-        after = [j for j, r in acct.items() if r.get("end", "Unknown") not in ("Unknown", "None", "")
-                 and dt.datetime.fromisoformat(r["end"]) > last_ts]
+        after = missed_ends(acct, last_ts, now)
         silent = (now - last_ts).total_seconds() / 3600
-        if after and silent > HANG_HOURS:
-            p("HANG SUSPECTED: log silent %.1f h, but %d job(s) ended after its last line (e.g. %s %s, "
-              "ended %s). Snakemake is not seeing job completions. Action: scancel the controller and "
-              "sbatch it again (it resumes)." % (silent, len(after), jobs[after[0]][0], jobs[after[0]][1], acct[after[0]]["end"]))
+        if after:
+            p("HANG SUSPECTED: log silent %.1f h, but %d job(s) ended after its last line more than %d h ago "
+              "(e.g. %s %s, ended %s). Snakemake is not seeing job completions. controller.sh recovers "
+              "automatically (see 'controller:' lines in the controller log)." % (
+                  silent, len(after), HANG_GRACE_HOURS, jobs[after[0]][0], jobs[after[0]][1], acct[after[0]]["end"]))
         else:
-            p("ok: no job ended after the last log line (or log active within %d h)" % HANG_HOURS)
+            p("ok: every job end was logged within %d h" % HANG_GRACE_HOURS)
 
     p("\n== Job states per rule (latest SLURM job of each rule/wildcards)")
     latest = {}

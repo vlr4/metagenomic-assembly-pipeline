@@ -25,3 +25,5 @@ set-resources:
     slurm_partition: "himem"
   reassemble_bins:
     slurm_partition: "long"
+  mag_coverage:
+    slurm_partition: "long"

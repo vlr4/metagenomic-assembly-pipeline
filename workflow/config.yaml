@@ -89,4 +89,4 @@ resources:
   reassembly_select: {threads: 8, mem_mb: 32000, runtime: 240}  # 19.2 GB, 0.8 h
   summarize_bins: {threads: 1, mem_mb: 2000, runtime: 30}
   drep: {threads: 16, mem_mb: 64000, runtime: 720}
-  mag_coverage: {threads: 16, mem_mb: 32000, runtime: 720}
+  mag_coverage: {threads: 16, mem_mb: 64000, runtime: 4320}  # run 3: 26 samples x 2 platforms > 12 h, 30 GB (hybrid OOM at 32 GB); long
