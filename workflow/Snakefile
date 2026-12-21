@@ -29,7 +29,7 @@ SHARED = Path("shared_temp")
 RES = Path("result")
 
 ASSEMBLY_TYPES = config["assembly_types"]
-_unknown = set(ASSEMBLY_TYPES) - {"hybrid", "illumina", "nanopore"}
+_unknown = set(ASSEMBLY_TYPES) - {"hybrid", "illumina", "nanopore", "hybrid_lr"}
 if _unknown:
     raise WorkflowError(f"unknown assembly_types: {sorted(_unknown)}")
 
@@ -58,13 +58,18 @@ def mem_gb(wildcards, resources):
     return max(1, resources.mem_mb // 1024)
 
 
+# hybrid_lr: the hybrid assembly and its metaBAT2/MaxBin2/CONCOCT bins, SemiBin2 rerun in long-read
+# mode (rule semibin2_long_read); refinement onwards as hybrid, under hybrid_lr_temp/.
+HYBRID_TYPES = {"hybrid", "hybrid_lr"}
+
+
 def ont_reads(wildcards):
     # Only the hybrid assembly uses ONT reads.
-    return rules.nano_dehost.output.fq if wildcards.assembly_type == "hybrid" else []
+    return rules.nano_dehost.output.fq if wildcards.assembly_type in HYBRID_TYPES else []
 
 
 def nanopore_flag(wildcards, input):
-    return f"--nanopore {input.ont}" if wildcards.assembly_type == "hybrid" else ""
+    return f"--nanopore {input.ont}" if wildcards.assembly_type in HYBRID_TYPES else ""
 
 
 def assembly_contigs(wildcards):
@@ -87,7 +92,7 @@ def long_read_flag(wildcards):
 
 
 # Types that use ONT reads (read stats).
-ONT_TYPES = {"hybrid", "nanopore"}
+ONT_TYPES = {"hybrid", "hybrid_lr", "nanopore"}
 
 
 ##### samples #####
@@ -102,7 +107,7 @@ if not SAMPLES:
 
 wildcard_constraints:
     sample="|".join(SAMPLES),
-    assembly_type="hybrid|illumina|nanopore",
+    assembly_type="hybrid|illumina|nanopore|hybrid_lr",
     platform="illumina|ont",
 
 

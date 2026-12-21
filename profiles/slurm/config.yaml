@@ -27,3 +27,5 @@ set-resources:
     slurm_partition: "long"
   mag_coverage:
     slurm_partition: "long"
+  semibin2_long_read:  # hybrid_lr; runtime on full data not yet measured
+    slurm_partition: "long"

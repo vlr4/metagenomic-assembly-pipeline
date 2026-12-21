@@ -11,7 +11,7 @@ rule reassemble_bins:
     output:
         outdir=directory(TMP / "reassembly" / "{sample}"),
     wildcard_constraints:
-        assembly_type="hybrid|illumina",
+        assembly_type="hybrid|illumina|hybrid_lr",
     params:
         mem_gb=mem_gb,
         nanopore=nanopore_flag,
@@ -47,7 +47,7 @@ rule reassembly_select:
         bins=directory(TMP / "reassembly_select" / "{sample}" / "bins"),
         stats=TMP / "reassembly_select" / "{sample}" / "bins.stats.tsv",
     wildcard_constraints:
-        assembly_type="hybrid|illumina",
+        assembly_type="hybrid|illumina|hybrid_lr",
     params:
         workdir=str(TMP / "reassembly_select" / "{sample}"),
         script=SCRIPTS / "select_reassembled_bins.py",

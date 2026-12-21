@@ -1,8 +1,17 @@
 # Refinement: MetaWrap2 bin_refinement with CheckM2 (GUNC in production only).
 
+def refinement_bins(wildcards):
+    # hybrid_lr: the hybrid metaBAT2/MaxBin2/CONCOCT bins + its own long-read-mode SemiBin2 bins.
+    src = "hybrid" if wildcards.assembly_type == "hybrid_lr" else wildcards.assembly_type
+    bins = {b: expand(rules.binning.output[b], assembly_type=src, sample=wildcards.sample)[0] for b in BINNERS}
+    if wildcards.assembly_type == "hybrid_lr":
+        bins["semibin2"] = expand(rules.semibin2_long_read.output.semibin2, **wildcards)[0]
+    return bins
+
+
 rule bin_refinement:
     input:
-        **{b: rules.binning.output[b] for b in BINNERS},
+        unpack(refinement_bins),
         toml=rules.metawrap2_config.output.toml,
     output:
         bins=directory(TMP / "bin_refinement" / "{sample}" / REFINED),
