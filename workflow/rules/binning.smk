@@ -37,17 +37,25 @@ rule binning:
 
 
 # hybrid_lr: SemiBin2 in long-read mode (SemiBin2 2.5.0: "--sequencing-type hybrid is treated as
-# long_read") on the hybrid binning's kept assembly copy + Illumina BAM. Arguments as MetaWrap2 2.1.3
-# runs it (modules/binning.py SEMIBIN2) plus --sequencing-type; bins named by MetaWrap2's _adopt_bins.
+# long_read") on the hybrid binning's assembly copy (work_files/assembly.fa; the other binners' contig
+# names). The Illumina BAM is rebuilt here as MetaWrap2 2.1.3 builds it (minimap2 -x sr, samtools sort):
+# run 1 binning kept no BAMs. SemiBin2 arguments as MetaWrap2 runs it (modules/binning.py SEMIBIN2)
+# plus --sequencing-type; bins named by MetaWrap2's _adopt_bins. Reads hybrid_temp only.
 rule semibin2_long_read:
     input:
         hybrid_bins=str(rules.binning.output.semibin2).replace("{assembly_type}", "hybrid"),
+        r1=rules.read_qc.output.r1,
+        r2=rules.read_qc.output.r2,
     output:
         semibin2=directory(TMP / "binning" / "{sample}" / "semibin2_bins"),
+        bam=TMP / "binning" / "{sample}" / "work_files" / "final_pure_reads.bam",
     wildcard_constraints:
         assembly_type="hybrid_lr",
     params:
-        work=str(TMP / "binning" / "{sample}" / "work_files").replace("{assembly_type}", "hybrid"),
+        assembly=str(TMP / "binning" / "{sample}" / "work_files" / "assembly.fa").replace(
+            "{assembly_type}", "hybrid"
+        ),
+        work=str(TMP / "binning" / "{sample}" / "work_files"),
         out=str(TMP / "binning" / "{sample}" / "semibin2_out"),
     container:
         sif("metawrap2")
@@ -61,13 +69,18 @@ rule semibin2_long_read:
         "benchmarks/{assembly_type}/semibin2_long_read/{sample}.tsv"
     shell:
         """
-        rm -rf {params.out} {output.semibin2}
+        rm -rf {params.out} {output.semibin2} {params.work} && mkdir -p {params.work}
+        mamba run -n metawrap2-bins minimap2 -x sr -d {params.work}/assembly.fa.mmi {params.assembly} > {log} 2>&1
+        mamba run -n metawrap2-bins bash -c 'set -o pipefail; minimap2 -ax sr -t {threads} \
+            {params.work}/assembly.fa.mmi {input.r1} {input.r2} \
+            | samtools sort -T {params.work}/tmp-samtools -@ {threads} -O BAM -o {output.bam} -' >> {log} 2>&1
+        mamba run -n metawrap2-bins samtools index -@ {threads} -b {output.bam} >> {log} 2>&1
         tmp=$(mktemp -d)
         mamba run -n metawrap2-learned SemiBin2 single_easy_bin \
-            --input-fasta {params.work}/assembly.fa --input-bam {params.work}/final_pure_reads.bam \
+            --input-fasta {params.assembly} --input-bam {output.bam} \
             --output {params.out} --threads {threads} --min-len 1000 --compression none \
             --self-supervised --random-seed 1337 --tmpdir $tmp --engine cpu \
-            --sequencing-type=long_read > {log} 2>&1
+            --sequencing-type=long_read >> {log} 2>&1
         rm -rf $tmp
         python -c "import sys; from metawrap2.modules.binning import _adopt_bins; _adopt_bins(*sys.argv[1:])" \
             {params.out}/output_bins {output.semibin2} SemiBin2 >> {log} 2>&1
